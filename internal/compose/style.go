@@ -1,0 +1,27 @@
+// Package compose defines the style extension contract. A style combines layout,
+// mapping, geometry, effects, and theme information into a Scene. The data
+// mapping stage is intentionally folded into styles for now (see
+// docs/adr/ADR-003); styles must not know specific themes.
+package compose
+
+import (
+	"context"
+
+	"github.com/cryskram/veyra/internal/layout"
+	"github.com/cryskram/veyra/internal/model"
+	"github.com/cryskram/veyra/internal/scene"
+	"github.com/cryskram/veyra/internal/theme"
+)
+
+// ComposeOptions carries deterministic and configuration inputs to a style.
+type ComposeOptions struct {
+	Seed int64
+}
+
+// Style is the interface implemented by each visual style.
+type Style interface {
+	ID() string
+	Name() string
+
+	Compose(ctx context.Context, data *model.Data, layout *layout.LayoutResult, th theme.Theme, options ComposeOptions) (*scene.Scene, error)
+}

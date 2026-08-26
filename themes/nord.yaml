@@ -1,0 +1,38 @@
+name: Nord
+id: nord
+
+palette:
+  background: "#2e3440"
+  foreground: "#d8dee9"
+
+  primary: "#88c0d0"
+  secondary: "#b48ead"
+  accent: "#8fbcbb"
+
+  success: "#a3be8c"
+  warning: "#ebcb8b"
+  error: "#bf616a"
+
+  muted: "#4c566a"
+
+  node: "#88c0d0"
+  edge: "#4c566a"
+  grid: "#434c5e"
+  glow: "#8fbcbb"
+  particle: "#d8dee9"
+
+visual:
+  background: solid
+
+  glow:
+    intensity: 0.6
+    radius: 20
+
+  edges:
+    opacity: 0.5
+
+  nodes:
+    saturation: 0.8
+
+  particles:
+    opacity: 0.4

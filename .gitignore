@@ -1,0 +1,23 @@
+# Build artifacts
+bin/
+dist/
+
+# Temporary output
+tmp/
+
+# Test and profiling output
+coverage.out
+*.prof
+
+# Generated wallpapers / images
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Local environment
+.vscode/
+.idea/
+
+# pi setup
+.pi/
