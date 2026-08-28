@@ -8,10 +8,10 @@ import (
 	"github.com/cryskram/veyra/internal/scene"
 )
 
-// RenderOptions carries output configuration.
+// RenderOptions carries output configuration. Scene dimensions are the single
+// source of truth for the canvas (ADR-006); renderers read scene.Width/Height.
 type RenderOptions struct {
-	Width, Height int
-	OutputPath    string
+	OutputPath string
 }
 
 // RenderResult describes the produced image.

@@ -15,9 +15,41 @@ func TestSceneAddLayer(t *testing.T) {
 	}
 }
 
-func TestColorAlpha(t *testing.T) {
-	c := ARGB(128, 1, 2, 3)
-	if c.A != 128 || c.R != 1 || c.G != 2 || c.B != 3 {
+func TestSceneWithPrimitives(t *testing.T) {
+	s := New(1920, 1080, RGBA(26, 27, 38))
+	s.AddLayer(Layer{
+		ID:      "edges",
+		Kind:    "paths",
+		Visible: true,
+		Lines:   []Line{{From: Point{0, 0}, To: Point{10, 10}, Width: 1}},
+	})
+	s.AddLayer(Layer{
+		ID:      "nodes",
+		Kind:    "circles",
+		Visible: true,
+		Circles: []Circle{{Center: Point{5, 5}, Radius: 2, Fill: RGBA(1, 2, 3)}},
+	})
+
+	if len(s.Layers) != 2 {
+		t.Fatalf("expected 2 layers, got %d", len(s.Layers))
+	}
+	if s.Width != 1920 || s.Height != 1080 {
+		t.Fatalf("dimensions not preserved: %v x %v", s.Width, s.Height)
+	}
+	if len(s.Layers[0].Lines) != 1 || len(s.Layers[1].Circles) != 1 {
+		t.Fatalf("primitive slices not preserved")
+	}
+}
+
+func TestParseHexColor(t *testing.T) {
+	c, err := ParseHexColor("#7aa2f7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.R != 0x7a || c.G != 0xa2 || c.B != 0xf7 || c.A != 255 {
 		t.Fatalf("unexpected color: %+v", c)
+	}
+	if _, err := ParseHexColor("nope"); err == nil {
+		t.Fatalf("expected error for invalid color")
 	}
 }

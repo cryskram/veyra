@@ -37,7 +37,7 @@ func Default() Config {
 	return Config{
 		Source: "auto",
 		Visual: Visual{
-			Style:  "constellation",
+			Style:  "graph",
 			Layout: "radial",
 		},
 		Theme: "tokyo-night",
@@ -52,6 +52,47 @@ func Default() Config {
 			Vignette:  0.4,
 		},
 	}
+}
+
+// Merge overlays the non-zero fields of file onto base and returns the result.
+// It implements the "defaults < file" precedence step: a file that only sets
+// one key must not zero the other defaults. Flag overrides are applied after
+// this by Overrides.Apply.
+func Merge(base, file Config) Config {
+	if file.Source != "" {
+		base.Source = file.Source
+	}
+	if file.Visual.Style != "" {
+		base.Visual.Style = file.Visual.Style
+	}
+	if file.Visual.Layout != "" {
+		base.Visual.Layout = file.Visual.Layout
+	}
+	if file.Theme != "" {
+		base.Theme = file.Theme
+	}
+	if file.Canvas.Width > 0 {
+		base.Canvas.Width = file.Canvas.Width
+	}
+	if file.Canvas.Height > 0 {
+		base.Canvas.Height = file.Canvas.Height
+	}
+	if file.Seed != 0 {
+		base.Seed = file.Seed
+	}
+	if file.Effects.Glow != 0 {
+		base.Effects.Glow = file.Effects.Glow
+	}
+	if file.Effects.Particles != 0 {
+		base.Effects.Particles = file.Effects.Particles
+	}
+	if file.Effects.Noise != 0 {
+		base.Effects.Noise = file.Effects.Noise
+	}
+	if file.Effects.Vignette != 0 {
+		base.Effects.Vignette = file.Effects.Vignette
+	}
+	return base
 }
 
 // Overrides carries the explicitly-set CLI flag values. Only non-nil fields

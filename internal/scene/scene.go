@@ -2,6 +2,11 @@
 // after composition, before any concrete raster/vector backend.
 package scene
 
+import (
+	"fmt"
+	"strconv"
+)
+
 // Color is a compact RGBA color.
 type Color struct {
 	R, G, B, A uint8
@@ -13,17 +18,67 @@ func RGBA(r, g, b uint8) Color { return Color{R: r, G: g, B: b, A: 255} }
 // ARGB builds a color with explicit alpha.
 func ARGB(a, r, g, b uint8) Color { return Color{R: r, G: g, B: b, A: a} }
 
+// ParseHexColor parses a "#rrggbb" hex string into an opaque Color.
+func ParseHexColor(s string) (Color, error) {
+	if len(s) != 7 || s[0] != '#' {
+		return Color{}, fmt.Errorf("scene: invalid color %q", s)
+	}
+	var c Color
+	for i, off := range []int{1, 3, 5} {
+		v, err := strconv.ParseUint(s[off:off+2], 16, 8)
+		if err != nil {
+			return Color{}, fmt.Errorf("scene: invalid color %q", s)
+		}
+		switch i {
+		case 0:
+			c.R = uint8(v)
+		case 1:
+			c.G = uint8(v)
+		case 2:
+			c.B = uint8(v)
+		}
+	}
+	c.A = 255
+	return c, nil
+}
+
+// Point is a 2D position in pixel space.
+type Point struct {
+	X, Y float64
+}
+
+// Circle is a filled disc. Fill is resolved by a style from theme roles; a
+// renderer never sees a theme.
+type Circle struct {
+	Center  Point
+	Radius  float64
+	Fill    Color
+	Opacity float64
+}
+
+// Line is a stroked segment.
+type Line struct {
+	From    Point
+	To      Point
+	Width   float64
+	Stroke  Color
+	Opacity float64
+}
+
 // Layer is a named, ordered container of graphical items. Renderers draw layers
-// in slice order.
+// in slice order. The primitive set is deliberately closed: background fill,
+// circles, and lines. New primitives are added when a consumer needs them.
 type Layer struct {
 	ID      string
 	Kind    string
 	Opacity float64
 	Visible bool
+	Circles []Circle
+	Lines   []Line
 }
 
-// Scene is the root of the scene IR. It carries dimensions and background and
-// a stack of layers. It contains no knowledge of any data source.
+// Scene is the root of the scene IR. It carries the final pixel dimensions and
+// background and a stack of layers. It contains no knowledge of any data source.
 type Scene struct {
 	Width      float64
 	Height     float64

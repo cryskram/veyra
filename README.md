@@ -7,9 +7,10 @@ Veyra is a developer-centric procedural visualization engine in Go. A project,
 repository, dependency graph, cluster, AST, or other structured data becomes a
 visual fingerprint you can use as a wallpaper.
 
-**Status:** Phase 0 (foundation). The module, Data & Scene IRs, extension
-interfaces, registries, config, theme loader, and CLI skeleton exist. Actual
-extraction and rendering land in Phase 1+.
+**Status:** Phase 1 (filesystem graphs). `veyra <path>` extracts a filesystem
+tree, lays it out radially, composes a themed graph scene, and renders a
+deterministic PNG (or debuggable SVG). Rendering is intentionally basic;
+constellation, glow, and particles land in Phase 2.
 
 ## Build & test
 
@@ -21,20 +22,26 @@ go vet ./...
 
 ## Usage
 
-Phase 0 ships a CLI skeleton that resolves configuration and validates the wiring:
-
 ```bash
-go run ./cmd/veyra -- . --seed 12345 --theme nord
+go run ./cmd/veyra -- . --seed 12345 --theme tokyo-night
+# produces veyra.png in the current directory (1920x1080 default)
+
+go run ./cmd/veyra -- . --output graph.svg        # parallel SVG debug artifact
+go run ./cmd/veyra -- . --size 3840x2160 --seed 7 # 4K, deterministic
 ```
 
-Rendering is added in Phase 1; until then the command prints the resolved,
-deterministic configuration.
+Same seed ⇒ byte-identical output (PNG and SVG). Flags override `.veyra.yaml`
+values; supported flags: `--source`, `--style`, `--layout`, `--theme`, `--size`,
+`--seed`, `--output`, `-h/--help`.
 
 ## Layout
 
 - `internal/model` — semantic Data IR
-- `internal/scene` — renderer-independent Scene IR
-- `internal/extractor|layout|compose|render` — extension interfaces
+- `internal/scene` — renderer-independent Scene IR (circles + lines)
+- `internal/extractor/...` — extractors (filesystem)
+- `internal/layout/...` — layouts (radial)
+- `internal/compose/...` — styles (graph)
+- `internal/render/...` — renderers (svg, raster/png)
 - `internal/theme` — theme system (data-driven, YAML)
 - `internal/registry` — deterministic extension registry
 - `internal/config` — `.veyra.yaml` configuration

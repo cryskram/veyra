@@ -14,8 +14,12 @@ import (
 )
 
 // ComposeOptions carries deterministic and configuration inputs to a style.
+// Width/Height are the final canvas pixels; layouts emit normalized positions
+// that styles scale into this space (ADR-006).
 type ComposeOptions struct {
-	Seed int64
+	Seed   int64
+	Width  int
+	Height int
 }
 
 // Style is the interface implemented by each visual style.
