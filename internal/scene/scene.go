@@ -48,12 +48,20 @@ type Point struct {
 }
 
 // Circle is a filled disc. Fill is resolved by a style from theme roles; a
-// renderer never sees a theme.
+// renderer never sees a theme. A non-nil Glow adds an additive halo around
+// the disc (color = Fill, radius/intensity from the style).
 type Circle struct {
 	Center  Point
 	Radius  float64
 	Fill    Color
 	Opacity float64
+	Glow    *Glow
+}
+
+// Glow describes an additive radial-falloff halo. Zero value means no halo.
+type Glow struct {
+	Radius    float64
+	Intensity float64
 }
 
 // Line is a stroked segment.
@@ -77,12 +85,23 @@ type Layer struct {
 	Lines   []Line
 }
 
+// Gradient is a radial color gradient in pixel space. When non-nil it replaces
+// the solid background: From at Center fades to To at Radius.
+type Gradient struct {
+	From   Color
+	To     Color
+	Center Point
+	Radius float64
+}
+
 // Scene is the root of the scene IR. It carries the final pixel dimensions and
 // background and a stack of layers. It contains no knowledge of any data source.
 type Scene struct {
 	Width      float64
 	Height     float64
 	Background Color
+	Gradient   *Gradient // non-nil replaces Background
+	Vignette   float64   // 0 = off; 0..1 darkening of the outer edge
 	Layers     []Layer
 }
 

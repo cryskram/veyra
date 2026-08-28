@@ -53,3 +53,28 @@ func TestParseHexColor(t *testing.T) {
 		t.Fatalf("expected error for invalid color")
 	}
 }
+
+func TestEffectsFields(t *testing.T) {
+	s := New(640, 360, RGBA(1, 2, 3))
+	s.Gradient = &Gradient{
+		From:   RGBA(26, 27, 38),
+		To:     RGBA(86, 95, 137),
+		Center: Point{X: 320, Y: 180},
+		Radius: 500,
+	}
+	s.Vignette = 0.5
+	s.AddLayer(Layer{ID: "n", Visible: true, Circles: []Circle{
+		{Center: Point{X: 1, Y: 1}, Radius: 2, Fill: RGBA(9, 9, 9), Glow: &Glow{Radius: 10, Intensity: 0.8}},
+	}})
+
+	if s.Gradient == nil || s.Gradient.From.R != 26 || s.Gradient.Radius != 500 {
+		t.Fatalf("gradient not preserved: %+v", s.Gradient)
+	}
+	if s.Vignette != 0.5 {
+		t.Fatalf("vignette not preserved: %v", s.Vignette)
+	}
+	g := s.Layers[0].Circles[0].Glow
+	if g == nil || g.Radius != 10 || g.Intensity != 0.8 {
+		t.Fatalf("glow not preserved: %+v", g)
+	}
+}

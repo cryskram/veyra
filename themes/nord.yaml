@@ -1,3 +1,4 @@
+---
 name: Nord
 id: nord
 
@@ -22,7 +23,7 @@ palette:
   particle: "#d8dee9"
 
 visual:
-  background: solid
+  background: gradient
 
   glow:
     intensity: 0.6

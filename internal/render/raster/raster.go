@@ -1,7 +1,8 @@
 // Package raster implements the deterministic PNG renderer: an in-house
 // rasterizer for the closed primitive set (background fill, circles, lines)
-// writing via stdlib image/png. It is the Phase-1 PNG backend (ADR-006); a
-// library rasterizer is reconsidered in Phase 2 with benchmark evidence.
+// plus the Phase-2 effects (radial gradient, per-node additive glow, vignette).
+// It writes via stdlib image/png. A library rasterizer is reconsidered only at
+// the ADR-008 gate (4K budget or curve/label consumers).
 package raster
 
 import (
@@ -41,9 +42,10 @@ func (r *Renderer) Render(ctx context.Context, s *scene.Scene, options render.Re
 	return &render.RenderResult{OutputPath: options.OutputPath}, nil
 }
 
-// Draw rasterizes the scene into an RGBA image. Pixel math is deterministic
-// (integer bboxes, coverage from distance), so output is byte-identical across
-// runs and platforms.
+// Draw rasterizes the scene into an RGBA image as an explicit sequence of
+// deterministic passes: background (solid or gradient) -> glows -> layers ->
+// vignette. Pixel math uses integer bboxes and distance-based coverage, so
+// output is byte-identical across runs and platforms.
 func Draw(s *scene.Scene) (*image.RGBA, error) {
 	if s == nil {
 		return nil, fmt.Errorf("raster: nil scene")
@@ -54,9 +56,79 @@ func Draw(s *scene.Scene) (*image.RGBA, error) {
 		return nil, fmt.Errorf("raster: invalid scene size %dx%d", w, h)
 	}
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	fillRect(img, 0, 0, w, h, s.Background)
 
-	// Rasterize layers. A zero layer opacity means unset (fully opaque).
+	drawBackground(img, s)
+	drawGlow(img, s)
+	drawLayers(img, s)
+	applyVignette(img, s)
+	return img, nil
+}
+
+// drawBackground fills the canvas: a radial gradient when set, else solid.
+func drawBackground(img *image.RGBA, s *scene.Scene) {
+	if g := s.Gradient; g != nil && g.Radius > 0 {
+		b := img.Bounds()
+		cx, cy := g.Center.X, g.Center.Y
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				d := math.Hypot(float64(x)+0.5-cx, float64(y)+0.5-cy)
+				t := d / g.Radius
+				if t > 1 {
+					t = 1
+				}
+				img.SetRGBA(x, y, lerpColor(g.From, g.To, t))
+			}
+		}
+		return
+	}
+	fillRect(img, img.Bounds(), s.Background)
+}
+
+// drawGlow draws additive radial-falloff halos for every glowing circle,
+// before the layers pass so node discs cover their halo centers.
+func drawGlow(img *image.RGBA, s *scene.Scene) {
+	for _, layer := range s.Layers {
+		if !layer.Visible {
+			continue
+		}
+		for i := range layer.Circles {
+			c := layer.Circles[i]
+			if c.Glow == nil || c.Glow.Radius <= 0 {
+				continue
+			}
+			drawHalo(img, c)
+		}
+	}
+}
+
+// drawHalo additively blends a smooth falloff around a circle. The formula
+// a/(1+(d/rg)^2) avoids exp and is fully deterministic.
+func drawHalo(img *image.RGBA, c scene.Circle) {
+	g := c.Glow
+	rg := g.Radius
+	x0 := int(math.Floor(c.Center.X - rg))
+	x1 := int(math.Ceil(c.Center.X + rg))
+	y0 := int(math.Floor(c.Center.Y - rg))
+	y1 := int(math.Ceil(c.Center.Y + rg))
+	b := img.Bounds()
+	for y := y0; y <= y1; y++ {
+		for x := x0; x <= x1; x++ {
+			if x < b.Min.X || x >= b.Max.X || y < b.Min.Y || y >= b.Max.Y {
+				continue
+			}
+			d := math.Hypot(float64(x)+0.5-c.Center.X, float64(y)+0.5-c.Center.Y)
+			rel := d / rg
+			a := g.Intensity / (1 + rel*rel)
+			if a <= 0.003 {
+				continue
+			}
+			blendAdd(img, x, y, c.Fill, a)
+		}
+	}
+}
+
+// drawLayers composites layers in order; a zero layer opacity is unset (1).
+func drawLayers(img *image.RGBA, s *scene.Scene) {
 	for _, layer := range s.Layers {
 		if !layer.Visible {
 			continue
@@ -66,21 +138,66 @@ func Draw(s *scene.Scene) (*image.RGBA, error) {
 			op = 1
 		}
 		for _, l := range layer.Lines {
-			opa := l.Opacity * op
-			drawLine(img, l.From, l.To, l.Width, l.Stroke, opa)
+			drawLine(img, l.From, l.To, l.Width, l.Stroke, l.Opacity*op)
 		}
 		for _, c := range layer.Circles {
-			opa := c.Opacity * op
-			drawCircle(img, c.Center, c.Radius, c.Fill, opa)
+			drawCircle(img, c.Center, c.Radius, c.Fill, c.Opacity*op)
 		}
 	}
-	return img, nil
 }
 
-// fillRect paints an opaque/alpha region.
-func fillRect(img *image.RGBA, x0, y0, x1, y1 int, c scene.Color) {
-	for y := y0; y < y1; y++ {
-		for x := x0; x < x1; x++ {
+// applyVignette darkens the outer edge of the canvas radially.
+func applyVignette(img *image.RGBA, s *scene.Scene) {
+	v := s.Vignette
+	if v <= 0 {
+		return
+	}
+	b := img.Bounds()
+	halfW := float64(b.Dx()) / 2
+	halfH := float64(b.Dy()) / 2
+	cx := float64(b.Min.X) + halfW
+	cy := float64(b.Min.Y) + halfH
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			nd := math.Hypot((float64(x)+0.5-cx)/halfW, (float64(y)+0.5-cy)/halfH)
+			f := 1 - v*smoothstep(0.55, 1.0, nd)
+			c := img.RGBAAt(x, y)
+			img.SetRGBA(x, y, color.RGBA{
+				R: uint8(float64(c.R) * f),
+				G: uint8(float64(c.G) * f),
+				B: uint8(float64(c.B) * f),
+				A: c.A,
+			})
+		}
+	}
+}
+
+// smoothstep is the classic hermite smooth interpolation between e0 and e1.
+func smoothstep(e0, e1, x float64) float64 {
+	t := (x - e0) / (e1 - e0)
+	if t <= 0 {
+		return 0
+	}
+	if t >= 1 {
+		return 1
+	}
+	return t * t * (3 - 2*t)
+}
+
+// lerpColor linearly interpolates between two opaque colors.
+func lerpColor(a, b scene.Color, t float64) color.RGBA {
+	return color.RGBA{
+		R: uint8(math.Round(float64(a.R) + (float64(b.R)-float64(a.R))*t)),
+		G: uint8(math.Round(float64(a.G) + (float64(b.G)-float64(a.G))*t)),
+		B: uint8(math.Round(float64(a.B) + (float64(b.B)-float64(a.B))*t)),
+		A: 255,
+	}
+}
+
+// fillRect paints a region.
+func fillRect(img *image.RGBA, r image.Rectangle, c scene.Color) {
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
 			img.SetRGBA(x, y, color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A})
 		}
 	}
@@ -149,7 +266,6 @@ func drawLine(img *image.RGBA, a, b scene.Point, width float64, stroke scene.Col
 func segDist(px, py, ax, ay, bx, by float64) float64 {
 	dx := bx - ax
 	dy := by - ay
-	// Degenerate segment: distance to the single point.
 	if dx == 0 && dy == 0 {
 		return math.Hypot(px-ax, py-ay)
 	}
@@ -183,4 +299,29 @@ func blend(img *image.RGBA, x, y int, src scene.Color, a float64) {
 		B: uint8((float64(src.B)*sa + float64(dst.B)*da*(1-sa)) / oa),
 		A: uint8(oa * 255),
 	})
+}
+
+// blendAdd saturating-add composites src (with alpha a in [0,1]) onto the
+// pixel, used for additive glow halos.
+func blendAdd(img *image.RGBA, x, y int, src scene.Color, a float64) {
+	dst := img.RGBAAt(x, y)
+	r := float64(dst.R) + float64(src.R)*a
+	g := float64(dst.G) + float64(src.G)*a
+	b := float64(dst.B) + float64(src.B)*a
+	img.SetRGBA(x, y, color.RGBA{
+		R: sat8(r),
+		G: sat8(g),
+		B: sat8(b),
+		A: dst.A,
+	})
+}
+
+func sat8(v float64) uint8 {
+	if v < 0 {
+		return 0
+	}
+	if v > 255 {
+		return 255
+	}
+	return uint8(v)
 }

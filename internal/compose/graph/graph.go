@@ -42,6 +42,7 @@ func (s *Style) Compose(ctx context.Context, data *model.Data, res *layout.Layou
 	}
 
 	sc := scene.New(w, h, bg)
+	sc.Vignette = options.Effects.Vignette
 	margin := 0.05 * math.Min(w, h)
 	px := func(p layout.Point) scene.Point {
 		return scene.Point{

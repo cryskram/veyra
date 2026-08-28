@@ -8,7 +8,7 @@ import (
 
 func TestDefaultConfig(t *testing.T) {
 	c := Default()
-	if c.Visual.Style != "graph" || c.Theme != "tokyo-night" {
+	if c.Visual.Style != "constellation" || c.Theme != "tokyo-night" {
 		t.Fatalf("unexpected defaults: %+v", c.Visual)
 	}
 	if c.Canvas.Width != 1920 || c.Canvas.Height != 1080 {
@@ -27,7 +27,7 @@ func TestApplyOverrides(t *testing.T) {
 		t.Fatalf("overrides not applied: %+v", c)
 	}
 	// Unset fields must be unchanged.
-	if c.Visual.Style != "graph" {
+	if c.Visual.Style != "constellation" {
 		t.Fatalf("unset override clobbered a default")
 	}
 }
@@ -39,7 +39,7 @@ func TestMergePreservesDefaults(t *testing.T) {
 	if got.Seed != 99 {
 		t.Fatalf("seed not merged")
 	}
-	if got.Visual.Style != "graph" || got.Theme != "tokyo-night" || got.Canvas.Width != 1920 {
+	if got.Visual.Style != "constellation" || got.Theme != "tokyo-night" || got.Canvas.Width != 1920 {
 		t.Fatalf("defaults lost in merge: %+v", got)
 	}
 }

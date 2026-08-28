@@ -37,7 +37,7 @@ func Default() Config {
 	return Config{
 		Source: "auto",
 		Visual: Visual{
-			Style:  "graph",
+			Style:  "constellation",
 			Layout: "radial",
 		},
 		Theme: "tokyo-night",

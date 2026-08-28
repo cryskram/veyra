@@ -5,6 +5,9 @@ dist/
 # Temporary output
 tmp/
 
+# Local render/check output (scripts/render.sh)
+.renders/
+
 # Test and profiling output
 coverage.out
 *.prof

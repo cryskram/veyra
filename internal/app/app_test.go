@@ -68,7 +68,7 @@ func TestRunPipelineProducesPNG(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := sb.String()
-	for _, want := range []string{"theme      : nord", "seed       : 7", "output     : " + out} {
+	for _, want := range []string{"style      : constellation", "theme      : nord", "seed       : 7", "output     : " + out} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("expected %q in output:\n%s", want, text)
 		}
@@ -85,6 +85,29 @@ func TestRunPipelineProducesPNG(t *testing.T) {
 	}
 	if img.Bounds().Dx() != 1920 || img.Bounds().Dy() != 1080 {
 		t.Fatalf("unexpected canvas: %v", img.Bounds())
+	}
+}
+
+func TestRunPipeline4K(t *testing.T) {
+	proj := writeProject(t)
+	out := filepath.Join(t.TempDir(), "4k.png")
+	var sb strings.Builder
+	err := Run(t.Context(), []string{proj, "--output", out, "--size", "3840x2160", "--seed", "1"},
+		RunOptions{Stdout: &sb, ThemesDir: writeThemes(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(out)
+	if err != nil {
+		t.Fatalf("expected 4K output file: %v", err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatalf("4K output is not a valid PNG: %v", err)
+	}
+	if img.Bounds().Dx() != 3840 || img.Bounds().Dy() != 2160 {
+		t.Fatalf("unexpected 4K canvas: %v", img.Bounds())
 	}
 }
 

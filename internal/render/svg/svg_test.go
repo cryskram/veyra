@@ -73,6 +73,39 @@ func TestRenderWritesFile(t *testing.T) {
 	}
 }
 
+func TestEncodeEffects(t *testing.T) {
+	s := scene.New(64, 48, scene.RGBA(1, 2, 3))
+	s.Gradient = &scene.Gradient{
+		From:   scene.RGBA(26, 27, 38),
+		To:     scene.RGBA(86, 95, 137),
+		Center: scene.Point{X: 32, Y: 24},
+		Radius: 50,
+	}
+	s.Vignette = 0.5
+	s.AddLayer(scene.Layer{ID: "nodes", Visible: true, Circles: []scene.Circle{
+		{Center: scene.Point{X: 32, Y: 24}, Radius: 5, Fill: scene.RGBA(122, 162, 247), Opacity: 1,
+			Glow: &scene.Glow{Radius: 20, Intensity: 0.7}},
+	}})
+
+	out, err := Encode(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := string(out)
+	for _, want := range []string{
+		`<radialGradient id="veyra-bg"`,
+		`fill="url(#veyra-bg)"`,
+		`<stop offset="0" stop-color="#1a1b26"/>`,
+		`<stop offset="1" stop-color="#565f89"/>`,
+		`<radialGradient id="veyra-vi"`,
+		`<circle cx="32.000" cy="24.000" r="12.000"`,
+	} {
+		if !contains(str, want) {
+			t.Fatalf("expected %q in effect output:\n%s", want, str)
+		}
+	}
+}
+
 func contains(s, sub string) bool {
 	for i := 0; i+len(sub) <= len(s); i++ {
 		if s[i:i+len(sub)] == sub {

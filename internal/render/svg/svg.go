@@ -1,6 +1,8 @@
 // Package svg implements the SVG renderer: a deterministic emitter that writes
 // a Scene as an SVG document. It is a parallel debug/inspection artifact of the
-// PNG raster path (ADR-006); it is not a PNG intermediate.
+// PNG raster path (ADR-006); it is not a PNG intermediate. Effects are mirrored
+// with native SVG equivalents (radialGradient, halo circles), not feGaussianBlur,
+// so the markup stays self-contained and byte-deterministic.
 package svg
 
 import (
@@ -42,7 +44,21 @@ func Encode(s *scene.Scene) ([]byte, error) {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, `<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 %s %s">`+"\n",
 		nf(s.Width), nf(s.Height), nf(s.Width), nf(s.Height))
-	fmt.Fprintf(&buf, `  <rect width="100%%" height="100%%" fill="%s"/>`+"\n", hexColor(s.Background))
+
+	// Background: radial gradient when set, else solid.
+	if g := s.Gradient; g != nil && g.Radius > 0 {
+		bgID := "veyra-bg"
+		fmt.Fprintf(&buf, `  <defs>`+"\n")
+		fmt.Fprintf(&buf, `    <radialGradient id="%s" cx="%s" cy="%s" r="%s">`+"\n",
+			bgID, nf(g.Center.X), nf(g.Center.Y), nf(g.Radius))
+		fmt.Fprintf(&buf, `      <stop offset="0" stop-color="%s"/>`+"\n", hexColor(g.From))
+		fmt.Fprintf(&buf, `      <stop offset="1" stop-color="%s"/>`+"\n", hexColor(g.To))
+		fmt.Fprintf(&buf, `    </radialGradient>`+"\n")
+		fmt.Fprintf(&buf, `  </defs>`+"\n")
+		fmt.Fprintf(&buf, `  <rect width="100%%" height="100%%" fill="url(#%s)"/>`+"\n", bgID)
+	} else {
+		fmt.Fprintf(&buf, `  <rect width="100%%" height="100%%" fill="%s"/>`+"\n", hexColor(s.Background))
+	}
 
 	for _, layer := range s.Layers {
 		if !layer.Visible {
@@ -60,11 +76,30 @@ func Encode(s *scene.Scene) ([]byte, error) {
 				nf(l.From.X), nf(l.From.Y), nf(l.To.X), nf(l.To.Y), hexColor(l.Stroke), nf(l.Width), nf(l.Opacity*fact))
 		}
 		for _, c := range layer.Circles {
+			// Glow is approximated with a larger, low-opacity halo circle so
+			// the markup stays byte-deterministic (no feGaussianBlur filters).
+			if c.Glow != nil && c.Glow.Radius > 0 {
+				fmt.Fprintf(&buf, `    <circle cx="%s" cy="%s" r="%s" fill="%s" opacity="%s"/>`+"\n",
+					nf(c.Center.X), nf(c.Center.Y), nf(c.Radius+c.Glow.Radius*0.35),
+					hexColor(c.Fill), nf(0.15*c.Glow.Intensity*fact))
+			}
 			fmt.Fprintf(&buf, `    <circle cx="%s" cy="%s" r="%s" fill="%s" opacity="%s"/>`+"\n",
 				nf(c.Center.X), nf(c.Center.Y), nf(c.Radius), hexColor(c.Fill), nf(c.Opacity*fact))
 		}
 		fmt.Fprintf(&buf, `  </g>`+"\n")
 	}
+
+	// Vignette: a radial overlay darkening the outer edge.
+	if s.Vignette > 0 {
+		fmt.Fprintf(&buf, `  <defs>`+"\n")
+		fmt.Fprintf(&buf, `    <radialGradient id="veyra-vi" cx="0.5" cy="0.5" r="0.7">`+"\n")
+		fmt.Fprintf(&buf, `      <stop offset="0.55" stop-color="rgba(0,0,0,0)"/>`+"\n")
+		fmt.Fprintf(&buf, `      <stop offset="1" stop-color="rgba(0,0,0,%s)"/>`+"\n", nf(s.Vignette))
+		fmt.Fprintf(&buf, `    </radialGradient>`+"\n")
+		fmt.Fprintf(&buf, `  </defs>`+"\n")
+		fmt.Fprintf(&buf, `  <rect width="100%%" height="100%%" fill="url(#veyra-vi)"/>`+"\n")
+	}
+
 	buf.WriteString(`</svg>` + "\n")
 	return buf.Bytes(), nil
 }

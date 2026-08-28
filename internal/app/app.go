@@ -11,6 +11,7 @@ import (
 
 	"github.com/cryskram/veyra/internal/cli"
 	"github.com/cryskram/veyra/internal/compose"
+	"github.com/cryskram/veyra/internal/compose/constellation"
 	"github.com/cryskram/veyra/internal/compose/graph"
 	"github.com/cryskram/veyra/internal/config"
 	"github.com/cryskram/veyra/internal/extractor"
@@ -79,6 +80,9 @@ func Run(ctx context.Context, args []string, ro RunOptions) error {
 	}
 	styles := registry.New[compose.Style]()
 	if err := styles.Register(&graph.Style{}); err != nil {
+		return err
+	}
+	if err := styles.Register(&constellation.Style{}); err != nil {
 		return err
 	}
 	renderers := registry.New[render.Renderer]()
@@ -153,6 +157,12 @@ func Run(ctx context.Context, args []string, ro RunOptions) error {
 		Seed:   cfg.Seed,
 		Width:  cfg.Canvas.Width,
 		Height: cfg.Canvas.Height,
+		Effects: compose.Effects{
+			Glow:      cfg.Effects.Glow,
+			Particles: cfg.Effects.Particles,
+			Noise:     cfg.Effects.Noise,
+			Vignette:  cfg.Effects.Vignette,
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("compose: %w", err)
@@ -219,7 +229,7 @@ Usage:
 
 Flags:
   --source <name>   source to visualize (auto, filesystem)
-  --style <name>    visual style (graph)
+  --style <name>    visual style (constellation, graph)
   --layout <name>   layout (radial)
   --theme <name>    theme id (tokyo-night, nord)
   --size WxH        canvas size, e.g. 3840x2160
@@ -227,6 +237,6 @@ Flags:
   --output <path>   output file (.png or .svg; default veyra.png)
   -h, --help        show this help
 
-Phase 1: filesystem graphs. More sources, styles, and renderers land later.
+Phase 2: constellation with glow, particles, gradient, and vignette.
 `, Version)
 }
